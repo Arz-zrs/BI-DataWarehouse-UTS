@@ -1,8 +1,9 @@
 import time
 from abc import ABC, abstractmethod
-from datetime import datetime, timedelta
+from datetime import timedelta
 import requests
 from ..config import API_RETRY_MAX, API_RETRY_BACKOFF_SEC
+from ..util import now_local
 
 
 class BaseExtractor(ABC):
@@ -25,10 +26,10 @@ class ApiExtractor(BaseExtractor):
 
     def _throttled(self, key):
         last = self.logger.get_watermark(key)
-        return last is not None and datetime.now() - last < timedelta(minutes=self.min_interval_min)
+        return last is not None and now_local() - last < timedelta(minutes=self.min_interval_min)
 
     def _touch(self, key):
-        self.logger.propose_watermark(key, datetime.now())
+        self.logger.propose_watermark(key, now_local())
 
     def _get_json(self, url, params=None, timeout=30):
         for attempt in range(1, API_RETRY_MAX + 1):

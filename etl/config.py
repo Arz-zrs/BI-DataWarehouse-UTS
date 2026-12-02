@@ -45,3 +45,7 @@ FX_MIN_INTERVAL_MIN = _i("FX_MIN_INTERVAL_MIN", 1440)
 OTA_INBOX_DIR = os.getenv("OTA_INBOX_DIR", "data/ota_inbox")
 OTA_ARCHIVE_DIR = os.getenv("OTA_ARCHIVE_DIR", "data/ota_archive")
 STATIC_DIR = os.getenv("STATIC_DIR", "data/static")
+
+WEATHER_API_URL = os.getenv("WEATHER_API_URL", "https://api.open-meteo.com/v1/forecast")
+WEATHER_ARCHIVE_URL = os.getenv("WEATHER_ARCHIVE_URL", "https://archive-api.open-meteo.com/v1/archive")
+FX_API_URL = os.getenv("FX_API_URL", "https://api.frankfurter.app")
