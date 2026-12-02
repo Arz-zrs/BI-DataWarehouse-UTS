@@ -1,0 +1,56 @@
+services:
+  # ==========================================
+  # 1. PostgreSQL (Hosts both PMS OLTP and DW)
+  # ==========================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: nusantara_postgres
+    environment:
+      POSTGRES_USER: dba_admin
+      POSTGRES_PASSWORD: admin123
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init_db.sql:/docker-entrypoint-initdb.d/init_db.sql 
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dba_admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # 2. Metabase (BI Visualization)
+  # ==========================================
+  metabase:
+    image: metabase/metabase:latest
+    container_name: nusantara_metabase
+    ports:
+      - "3000:3000"
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: metabase_db
+      MB_DB_PORT: 5432
+      MB_DB_USER: dba_admin
+      MB_DB_PASS: admin123
+      MB_DB_HOST: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ==========================================
+  # 3. Mailpit (SMTP Testing for ETL Alerts)
+  # ==========================================
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: nusantara_mailpit
+    ports:
+      - "8025:8025" 
+      - "1025:1025" 
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+
+volumes:
+  pgdata:

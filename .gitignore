@@ -1,0 +1,18 @@
+# Environment variables
+.env
+.env.local
+
+# Python
+__py__/
+*.pyc
+.venv/
+venv/
+
+# Data and Logs
+data/
+logs/
+*.csv
+*.xlsx
+
+# Docker
+pgdata/
