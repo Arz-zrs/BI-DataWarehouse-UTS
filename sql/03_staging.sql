@@ -74,3 +74,7 @@ CREATE TABLE IF NOT EXISTS staging.weather (
 CREATE TABLE IF NOT EXISTS staging.fx_rate (
     rate_date text, base_currency text, quote_currency text, rate text,
     _batch_id uuid, _extracted_at timestamptz DEFAULT now());
+
+CREATE TABLE IF NOT EXISTS staging.room_type_mapping (
+    source_name_norm text, room_type_code text,
+    _source_file text, _batch_id uuid, _extracted_at timestamptz DEFAULT now());
