@@ -87,7 +87,7 @@ CREATE INDEX IF NOT EXISTS ix_etl_log_time ON etl.etl_log (started_at DESC);
 
 CREATE TABLE IF NOT EXISTS etl.etl_watermark (
     source_name    VARCHAR(100) PRIMARY KEY,
-    last_watermark TIMESTAMPTZ NOT NULL,
+    last_watermark TIMESTAMP NOT NULL,
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
