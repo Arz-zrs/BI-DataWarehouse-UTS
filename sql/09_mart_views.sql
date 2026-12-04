@@ -33,7 +33,12 @@ SELECT d.full_date, d.date_key, d.year, d.month, d.month_name, d.quarter,
        o.rooms_available, o.rooms_sold, o.rooms_out_of_order, o.room_revenue_idr,
        COALESCE(a.arrivals, 0)   AS arrivals,
        COALESCE(dp.departures, 0) AS departures,
-       w.weather_category, w.temperature_max_c, w.precipitation_mm,
+       CASE w.weather_category
+            WHEN 'Hujan'       THEN 'Rain'
+            WHEN 'Tidak hujan' THEN 'No rain'
+            ELSE w.weather_category
+       END AS weather_category,
+       w.temperature_max_c, w.precipitation_mm,
        CASE WHEN o.rooms_available > 0
             THEN o.rooms_sold::numeric / o.rooms_available END AS occupancy,
        CASE WHEN o.rooms_sold > 0
