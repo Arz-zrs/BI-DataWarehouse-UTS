@@ -59,6 +59,33 @@ class DimensionLoader:
             DO UPDATE SET rate = EXCLUDED.rate, fetched_at = now()
         """)
 
+    # ---------- 2a. room type NAME -> standard code (from CSV) ----------
+    def load_map_room_type_name(self):
+        self._reject("""
+            SELECT m.source_name_norm,
+                   jsonb_build_object('source_name_norm', m.source_name_norm,
+                                      'room_type_code', m.room_type_code,
+                                      'source_file', m._source_file)
+            FROM staging.room_type_mapping m
+            LEFT JOIN dw.dim_room_type rt
+                   ON rt.room_type_code = upper(btrim(m.room_type_code))
+            WHERE nullif(btrim(m.source_name_norm), '') IS NULL
+               OR rt.room_type_key IS NULL
+        """, "room type mapping has empty name or unknown standard code")
+
+        return self._run("""
+            INSERT INTO etl.map_room_type_name (source_name_norm, room_type_code)
+            SELECT DISTINCT ON (lower(btrim(m.source_name_norm)))
+                   lower(btrim(m.source_name_norm)), upper(btrim(m.room_type_code))
+            FROM staging.room_type_mapping m
+            JOIN dw.dim_room_type rt
+              ON rt.room_type_code = upper(btrim(m.room_type_code))
+            WHERE nullif(btrim(m.source_name_norm), '') IS NOT NULL
+            ORDER BY lower(btrim(m.source_name_norm)), m._extracted_at DESC
+            ON CONFLICT (source_name_norm)
+            DO UPDATE SET room_type_code = EXCLUDED.room_type_code
+        """)
+
     # ---------- 2. room type UUID -> standard code ----------
     def load_map_room_type(self):
         self._reject("""
@@ -271,16 +298,17 @@ class DimensionLoader:
 
     def load_all(self):
         steps = [
-            ("fx_rate",        self.load_fx_rate),
-            ("map_room_type",  self.load_map_room_type),
-            ("dim_property",   self.load_property),
-            ("dim_room_type",  self.load_room_type),
-            ("dim_channel",    self.load_channel),
-            ("dim_guest",      self.load_guest),
-            ("dim_weather",    self.load_weather),
-            ("dim_date_holiday", self.apply_holidays),
-            ("ref_rate_card",  self.load_rate_card),
-            ("fact_kpi_target", self.load_kpi_target),
+            ("fx_rate",            self.load_fx_rate),
+            ("map_room_type_name", self.load_map_room_type_name),
+            ("map_room_type",      self.load_map_room_type),
+            ("dim_property",       self.load_property),
+            ("dim_room_type",      self.load_room_type),
+            ("dim_channel",        self.load_channel),
+            ("dim_guest",          self.load_guest),
+            ("dim_weather",        self.load_weather),
+            ("dim_date_holiday",   self.apply_holidays),
+            ("ref_rate_card",      self.load_rate_card),
+            ("fact_kpi_target",    self.load_kpi_target),
         ]
         result = {}
         for name, fn in steps:
