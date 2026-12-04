@@ -203,23 +203,31 @@ class FactLoader:
 
     def _bounds(self):
         with connect(self.cfg) as conn, conn.cursor() as cur:
-            cur.execute("""SELECT min(d), max(d) FROM (
+            cur.execute("""SELECT count(*), min(d), max(d) FROM (
                              SELECT stay_date AS d FROM staging.c_stay
                              UNION ALL SELECT txn_date FROM staging.c_fnb) x""")
-            return cur.fetchone()
+            n, a, b = cur.fetchone()
+        if n == 0:
+            return None, None          
+        return a, b
 
     def load_occupancy(self, date_from=None, date_to=None):
         if date_from is None or date_to is None:
             date_from, date_to = self._bounds()
-        return self._run(SQL_OCCUPANCY,
-                         (date_from, date_to, date_from, date_to))
+            if date_from is None:
+                print("  occupancy: no changed stays this run; left untouched")
+                return 0
+        return self._run(SQL_OCCUPANCY, (date_from, date_to, date_from, date_to))
 
     def load_revenue(self, date_from=None, date_to=None):
         if date_from is None or date_to is None:
             date_from, date_to = self._bounds()
+            if date_from is None:
+                print("  revenue: no changed stays this run; left untouched")
+                return 0
         return self._run(SQL_REVENUE,
                          (date_from, date_to, date_from, date_to, date_from, date_to))
-
+    
     def run_all(self, date_from=None, date_to=None):
         out = {}
         out["c_res_key"] = self.build_keys()
