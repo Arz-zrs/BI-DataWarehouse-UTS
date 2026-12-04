@@ -133,7 +133,11 @@ class PmsExtractor(BaseExtractor):
 
                 stay = ((schema, *r, self.run_id) for r in self._stream(src,
                     f"""SELECT stay_id, reservation_id, room_id, stay_date, rate_applied
-                          FROM {schema}.stay WHERE stay_date BETWEEN %s AND %s""",
+                          FROM {schema}.stay
+                         WHERE reservation_id IN (
+                               SELECT s2.reservation_id
+                                 FROM {schema}.stay s2
+                                WHERE s2.stay_date BETWEEN %s AND %s)""",
                     (date_from, date_to)))
                 total += self.writer.copy(
                     "staging.pms_stay",
