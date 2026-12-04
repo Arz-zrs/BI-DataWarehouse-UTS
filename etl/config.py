@@ -49,3 +49,11 @@ STATIC_DIR = os.getenv("STATIC_DIR", "data/static")
 WEATHER_API_URL = os.getenv("WEATHER_API_URL", "https://api.open-meteo.com/v1/forecast")
 WEATHER_ARCHIVE_URL = os.getenv("WEATHER_ARCHIVE_URL", "https://archive-api.open-meteo.com/v1/archive")
 FX_API_URL = os.getenv("FX_API_URL", "https://api.frankfurter.app")
+
+SMTP_HOST = os.getenv("SMTP_HOST", "localhost")
+SMTP_PORT = _i("SMTP_PORT", 1025)
+SMTP_USER = os.getenv("SMTP_USER") or None
+SMTP_PASS = os.getenv("SMTP_PASS") or None
+ALERT_EMAIL_TO = os.getenv("ALERT_EMAIL_TO", "admin@nusantarastay.id")
+ALERT_EMAIL_FROM = os.getenv("ALERT_EMAIL_FROM", "etl-alerts@nusantarastay.id")
+ALERT_THROTTLE_MIN = _i("ALERT_THROTTLE_MIN", 60)
