@@ -35,7 +35,7 @@ SELECT d.full_date, d.date_key, d.year, d.month, d.month_name, d.quarter,
        COALESCE(dp.departures, 0) AS departures,
        CASE w.weather_category
             WHEN 'Hujan'       THEN 'Rain'
-            WHEN 'Tidak hujan' THEN 'No rain'
+            WHEN 'Tidak hujan' THEN 'Clear'
             ELSE w.weather_category
        END AS weather_category,
        w.temperature_max_c, w.precipitation_mm,
