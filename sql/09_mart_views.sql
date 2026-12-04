@@ -37,7 +37,7 @@ SELECT d.full_date, d.date_key, d.year, d.month, d.month_name, d.quarter,
             WHEN 'Hujan'       THEN 'Rain'
             WHEN 'Tidak hujan' THEN 'Clear'
             ELSE w.weather_category
-       END AS weather_category,
+       END::varchar(20) AS weather_category,
        w.temperature_max_c, w.precipitation_mm,
        CASE WHEN o.rooms_available > 0
             THEN o.rooms_sold::numeric / o.rooms_available END AS occupancy,
