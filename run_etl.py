@@ -2,8 +2,10 @@
 """Single sequential orchestrator: extract -> transform -> dims -> facts -> DQ -> cleanup."""
 import fcntl
 import traceback
+from datetime import timedelta
 from etl.config import DW_DB
 from etl.db import connect
+from etl.util import now_local
 from etl.logger import EtlLogger
 from etl.staging import StagingWriter
 from etl.preflight import require_tables
@@ -28,15 +30,31 @@ def main():
     require_tables(DW_DB)
 
     # 1. EXTRACT
-    for job, ex in [("extract_pms",     PmsExtractor(writer, logger)),
-                    ("extract_csv",     CsvExtractor(writer, logger)),
-                    ("extract_xlsx",    ExcelExtractor(writer, logger)),
+    with connect(DW_DB) as c, c.cursor() as cur:
+        cur.execute("SELECT count(*) FROM etl.etl_watermark "
+                    "WHERE source_name LIKE 'pms:%'")
+        had_watermarks = cur.fetchone()[0] > 0
+
+    pms = PmsExtractor(writer, logger)
+    for job, ex in [("extract_pms", pms),
+                    ("extract_csv", CsvExtractor(writer, logger)),
+                    ("extract_xlsx", ExcelExtractor(writer, logger)),
                     ("extract_weather", WeatherApiExtractor(writer, logger)),
-                    ("extract_fx",      FxApiExtractor(writer, logger))]:
+                    ("extract_fx", FxApiExtractor(writer, logger))]:
         print(f"[{job}]")
         with logger.job(job, ex.name) as stats:
             stats["extracted"] = ex.extract()
         print(f"  -> {stats['extracted']:,} rows")
+
+    today = now_local().date()
+    win_from, win_to = today - timedelta(days=3), today
+    if had_watermarks:
+        with logger.job("reextract_window", "pms") as stats:
+            stats["extracted"] = pms.reextract_window(win_from, win_to)
+        print(f"[reextract_window] {win_from} .. {win_to}")
+        fact_window = (win_from, win_to)
+    else:
+        fact_window = (None, None)
 
     # 2. TRANSFORM
     print("[transform]")
@@ -56,7 +74,7 @@ def main():
     print("[load_facts]")
     fl = FactLoader(DW_DB, logger)
     with logger.job("load_facts", "dw") as stats:
-        r = fl.run_all()
+        r = fl.run_all(*fact_window)
         stats["loaded"], stats["rejected"] = sum(r.values()), fl.rejected
 
     # 5. DATA QUALITY (batch scope)

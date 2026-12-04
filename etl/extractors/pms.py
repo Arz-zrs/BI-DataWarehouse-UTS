@@ -114,3 +114,39 @@ class PmsExtractor(BaseExtractor):
                       f"max_updated_at={max_upd[0]}", flush=True)
 
         return total
+
+    def reextract_window(self, date_from, date_to):
+        """Re-pull COMPLETE reservation/stay/fnb rows for a date window,
+        ignoring the watermark, so aggregate rebuilds see full days."""
+        total = 0
+        with connect(PMS_DB, snapshot=True) as src:
+            for schema in self.schemas:
+                res = ((schema, *r, self.run_id) for r in self._stream(src,
+                    f"""SELECT {','.join(RES_COLS)} FROM {schema}.reservation r
+                         WHERE EXISTS (SELECT 1 FROM {schema}.stay s
+                                        WHERE s.reservation_id = r.reservation_id
+                                          AND s.stay_date BETWEEN %s AND %s)""",
+                    (date_from, date_to)))
+                total += self.writer.copy(
+                    "staging.pms_reservation",
+                    ["source_schema", *RES_COLS, "_batch_id"], res)
+
+                stay = ((schema, *r, self.run_id) for r in self._stream(src,
+                    f"""SELECT stay_id, reservation_id, room_id, stay_date, rate_applied
+                          FROM {schema}.stay WHERE stay_date BETWEEN %s AND %s""",
+                    (date_from, date_to)))
+                total += self.writer.copy(
+                    "staging.pms_stay",
+                    ["source_schema", "stay_id", "reservation_id", "room_id",
+                     "stay_date", "rate_applied", "_batch_id"], stay)
+
+                fnb = ((schema, *r, self.run_id) for r in self._stream(src,
+                    f"""SELECT txn_id, reservation_id, txn_date, amount
+                          FROM {schema}.fnb_transaction
+                         WHERE txn_date BETWEEN %s AND %s""",
+                    (date_from, date_to)))
+                total += self.writer.copy(
+                    "staging.pms_fnb_transaction",
+                    ["source_schema", "txn_id", "reservation_id", "txn_date",
+                     "amount", "_batch_id"], fnb)
+        return total
