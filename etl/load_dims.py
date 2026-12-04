@@ -31,6 +31,11 @@ class DimensionLoader:
         self.rejected += len(rows)
         return len(rows)
 
+    def _staging_count(self, table):
+        with connect(self.cfg) as conn, conn.cursor() as cur:
+            cur.execute(f"SELECT count(*) FROM {table}")
+            return cur.fetchone()[0]
+
     # ---------- 1. FX ----------
     def load_fx_rate(self):
         self._reject("""
@@ -208,6 +213,9 @@ class DimensionLoader:
 
     # ---------- 8. holidays (full replace) ----------
     def apply_holidays(self):
+        if self._staging_count("staging.holiday") == 0:
+            print("  holidays: source absent this run; dim_date unchanged")
+            return 0
         return self._run("""
             UPDATE dw.dim_date
                SET is_holiday = false, holiday_name = NULL, is_cuti_bersama = false
@@ -232,6 +240,9 @@ class DimensionLoader:
 
     # ---------- 9. reference rate card (full replace) ----------
     def load_rate_card(self):
+        if self._staging_count("staging.rate_card") == 0:
+            print("  rate_card: source absent this run; ref_rate_card unchanged")
+            return 0
         self._reject("""
             SELECT r.property_code || '|' || r.room_type_code || '|' || r.season,
                    jsonb_build_object('property_code', r.property_code,
@@ -263,6 +274,9 @@ class DimensionLoader:
 
     # ---------- 10. KPI target (full replace) ----------
     def load_kpi_target(self):
+        if self._staging_count("staging.kpi_target") == 0:
+            print("  kpi_target: source absent this run; fact_kpi_target unchanged")
+            return 0
         self._reject("""
             SELECT k.property_code || '|' || k.month,
                    jsonb_build_object('property_code', k.property_code, 'month', k.month,
