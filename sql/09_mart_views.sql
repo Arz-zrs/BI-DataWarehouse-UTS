@@ -204,3 +204,8 @@ JOIN dw.dim_property p ON p.property_key = c.property_key
 LEFT JOIN comm k ON k.property_key = c.property_key AND k.month_start = c.month_start;
 
 GRANT SELECT ON ALL TABLES IN SCHEMA mart TO bi_reader;
+ALTER VIEW mart.v_occupancy_daily     OWNER TO etl_writer;
+ALTER VIEW mart.v_occupancy_room_type OWNER TO etl_writer;
+ALTER VIEW mart.v_kpi_vs_target       OWNER TO etl_writer;
+ALTER VIEW mart.v_channel_perf        OWNER TO etl_writer;
+ALTER VIEW mart.v_revenue_monthly     OWNER TO etl_writer;
