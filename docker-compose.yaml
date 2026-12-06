@@ -55,3 +55,21 @@ services:
 
 volumes:
   pgdata:
+  etl_logs:
+
+etl:
+  build: .
+  container_name: nusantara_etl
+  env_file: .env
+  environment:
+    # inside the Docker network the hosts are service names, not localhost
+    PMS_DB_HOST: postgres
+    DW_DB_HOST: postgres
+    SMTP_HOST: mailpit
+    TZ: Asia/Jakarta
+  volumes:
+    - ./data:/app/data
+    - etl_logs:/var/log
+  depends_on:
+    postgres:
+      condition: service_healthy
