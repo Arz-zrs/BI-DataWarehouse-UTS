@@ -51,10 +51,9 @@ class PmsExtractor(BaseExtractor):
                 yield row
 
     def extract(self) -> int:
-        total = 0
-        self.writer.truncate([t for t, _ in REFERENCE.values()])
-
+        total = self.extract_reference()
         with connect(PMS_DB, snapshot=True) as src:
+
             with src.cursor() as cur:
                 cur.execute("SELECT now()::timestamp")
                 until = cur.fetchone()[0]
@@ -66,13 +65,6 @@ class PmsExtractor(BaseExtractor):
                 window = (lower, until)
                 sub = (f"(SELECT reservation_id FROM {schema}.reservation "
                        f"WHERE updated_at > %s AND updated_at <= %s)")
-
-                # 1. reference tables (full replace)
-                for tbl, (target, cols) in REFERENCE.items():
-                    rows = ((schema, *r, self.run_id) for r in self._stream(
-                        src, f"SELECT {','.join(cols)} FROM {schema}.{tbl}"))
-                    total += self.writer.copy(
-                        target, ["source_schema", *cols, "_batch_id"], rows)
 
                 # 2. guests touched by the window; PII hashed here, name/phone dropped
                 gsql = (f"SELECT g.guest_id, g.email, g.country FROM {schema}.guest g "
@@ -168,4 +160,18 @@ class PmsExtractor(BaseExtractor):
                     "staging.pms_fnb_transaction",
                     ["source_schema", "txn_id", "reservation_id", "txn_date",
                      "amount", "_batch_id"], fnb)
+        return total
+
+    def extract_reference(self) -> int:
+        """Full-replace the small reference tables. ANY job that rebuilds facts
+        needs these: c_room and property_id resolution depend on them."""
+        total = 0
+        self.writer.truncate([t for t, _ in REFERENCE.values()])
+        with connect(PMS_DB, snapshot=True) as src:
+            for schema in self.schemas:
+                for tbl, (target, cols) in REFERENCE.items():
+                    rows = ((schema, *r, self.run_id) for r in self._stream(
+                        src, f"SELECT {','.join(cols)} FROM {schema}.{tbl}"))
+                    total += self.writer.copy(
+                        target, ["source_schema", *cols, "_batch_id"], rows)
         return total

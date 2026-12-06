@@ -77,6 +77,8 @@ def main():
     today = now_local().date()
     sweep = (today - timedelta(days=3), today)
     pms = PmsExtractor(writer, logger)
+    with logger.job("reconcile_reference", "pms") as stats:
+        stats["extracted"] = pms.extract_reference()
 
     # 1. late corrections: ignore the watermark, re-pull the last 3 days in full
     with logger.job("reconcile_sweep", "pms") as stats:

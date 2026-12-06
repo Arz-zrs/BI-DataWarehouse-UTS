@@ -229,6 +229,14 @@ class FactLoader:
                          (date_from, date_to, date_from, date_to, date_from, date_to))
     
     def run_all(self, date_from=None, date_to=None):
+        with connect(self.cfg) as conn, conn.cursor() as cur:
+            cur.execute("SELECT (SELECT count(*) FROM staging.c_room), "
+                        "(SELECT count(*) FROM staging.c_reservation)")
+            n_room, n_res = cur.fetchone()
+        if n_room == 0 or n_res == 0:
+            raise RuntimeError(
+                f"staging incomplete (c_room={n_room}, c_reservation={n_res}); "
+                "refusing to rebuild facts")
         out = {}
         out["c_res_key"] = self.build_keys()
         print(f"  {'c_res_key':26s} {out['c_res_key']:>10,}", flush=True)
