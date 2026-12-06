@@ -1,6 +1,6 @@
 # Nusantara Stay Hotels — Data Warehouse & BI
 
-An end-to-end hotel analytics platform: a Kimball-style dimensional warehouse on PostgreSQL 16, a Python ETL layer with watermark-based incremental loading, a presentation mart, and a 13-question Metabase dashboard — all reproducible from code, scheduled in containers, and guarded by independent verification suites.
+An end-to-end hotel analytics platform: a Kimball-style dimensional warehouse on PostgreSQL 16, a Python ETL layer with watermark-based incremental loading, a presentation mart, and a Metabase dashboard — all reproducible from code, scheduled in containers, and guarded by independent verification suites.
 
 Five properties, ~1 M reservations, 13 years of history (2014–2026), five source types (OLTP, OTA CSV, XLSX, static CSV, REST APIs).
 
