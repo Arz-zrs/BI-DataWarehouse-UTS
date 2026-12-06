@@ -73,12 +73,9 @@ ORDER BY commission_idr DESC;
 
 -- Q9 : Cancellation and no-show rate per channel, 12 months (bar)
 SELECT channel_name, channel_group,
-       SUM(reservations) AS reservations,
-       SUM(cancelled)    AS cancelled,
-       SUM(no_shows)     AS no_shows,
-       ROUND(SUM(cancelled)::numeric / NULLIF(SUM(reservations), 0) * 100, 2) AS cancellation_pct,
-       ROUND(SUM(no_shows)::numeric  / NULLIF(SUM(reservations), 0) * 100, 2) AS no_show_pct
-FROM mart.v_channel_perf
+       ROUND(SUM(cancelled)::numeric / NULLIF(SUM(reservations),0) * 100, 2) AS cancellation_pct,
+       ROUND(SUM(no_shows)::numeric  / NULLIF(SUM(reservations),0) * 100, 2) AS no_show_pct
+FROM mart.mv_channel_perf
 WHERE booking_month >= date_trunc('month', CURRENT_DATE - INTERVAL '12 months')::date
 GROUP BY channel_name, channel_group
 ORDER BY cancellation_pct DESC;
@@ -97,12 +94,11 @@ ORDER BY month_start, property_name;
 
 -- Q11 : Room vs F&B revenue and OTA commission, 24 months (stacked bar)
 SELECT month_start,
-       ROUND(SUM(room_revenue_idr))   AS room_revenue_idr,
-       ROUND(SUM(fnb_revenue_idr))    AS fnb_revenue_idr,
-       ROUND(SUM(ota_commission_idr)) AS ota_commission_idr,
-       ROUND(SUM(net_revenue_idr))    AS net_revenue_idr
+       ROUND(SUM(room_revenue_idr)) AS room_revenue_idr,
+       ROUND(SUM(fnb_revenue_idr))  AS fnb_revenue_idr
 FROM mart.mv_revenue_monthly
 WHERE month_start >= date_trunc('month', CURRENT_DATE - INTERVAL '24 months')::date
+  AND month_start <  date_trunc('month', CURRENT_DATE)::date
 GROUP BY month_start
 ORDER BY month_start;
 

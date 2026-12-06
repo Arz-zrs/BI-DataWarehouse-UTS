@@ -133,7 +133,7 @@ SELECT date_trunc('month', d.full_date)::date AS booking_month,
        sum(f.commission_amount_idr) AS commission_idr,
        sum(f.total_amount_idr) FILTER (WHERE NOT f.is_cancelled AND NOT f.is_no_show)
          - sum(f.commission_amount_idr) AS net_revenue_idr,
-       count(*) FILTER (WHERE f.commission_amount_idr IS NOT NULL) AS with_commission_report,
+       count(*) FILTER (WHERE f.commission_amount_idr > 0) AS with_commission_report,,
        avg(f.lead_time_days) AS avg_lead_time_days,
        count(*) FILTER (WHERE f.is_cancelled)::numeric / count(*) AS cancellation_rate,
        count(*) FILTER (WHERE f.is_no_show)::numeric / count(*)   AS no_show_rate
