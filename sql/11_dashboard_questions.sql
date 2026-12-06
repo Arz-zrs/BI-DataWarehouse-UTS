@@ -24,7 +24,7 @@ WHERE date_trunc('month', full_date)::date
 
 -- Q4 : Total revenue indicator (scalar, IDR)
 SELECT ROUND(SUM(total_revenue_idr)) AS total_revenue_idr
-FROM mart.v_revenue_monthly
+FROM mart.mv_revenue_monthly
 WHERE month_start = date_trunc('month', CURRENT_DATE - INTERVAL '1 month')::date;
 
 -- Q5 : Occupancy trend, daily last 90 days (line)
@@ -101,7 +101,7 @@ SELECT month_start,
        ROUND(SUM(fnb_revenue_idr))    AS fnb_revenue_idr,
        ROUND(SUM(ota_commission_idr)) AS ota_commission_idr,
        ROUND(SUM(net_revenue_idr))    AS net_revenue_idr
-FROM mart.v_revenue_monthly
+FROM mart.mv_revenue_monthly
 WHERE month_start >= date_trunc('month', CURRENT_DATE - INTERVAL '24 months')::date
 GROUP BY month_start
 ORDER BY month_start;
