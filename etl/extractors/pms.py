@@ -131,6 +131,21 @@ class PmsExtractor(BaseExtractor):
                     "staging.pms_reservation",
                     ["source_schema", *RES_COLS, "_batch_id"], res)
 
+                guests = ((schema, r[0], hash_email(r[1], r[0]), r[2], self.run_id)
+                          for r in self._stream(src,
+                    f"""SELECT g.guest_id, g.email, g.country
+                          FROM {schema}.guest g
+                         WHERE g.guest_id IN (
+                               SELECT r.guest_id FROM {schema}.reservation r
+                                WHERE EXISTS (SELECT 1 FROM {schema}.stay s
+                                               WHERE s.reservation_id = r.reservation_id
+                                                 AND s.stay_date BETWEEN %s AND %s))""",
+                    (date_from, date_to)))
+                total += self.writer.copy(
+                    "staging.pms_guest",
+                    ["source_schema", "guest_id", "guest_hash", "country", "_batch_id"],
+                    guests)
+
                 stay = ((schema, *r, self.run_id) for r in self._stream(src,
                     f"""SELECT stay_id, reservation_id, room_id, stay_date, rate_applied
                           FROM {schema}.stay

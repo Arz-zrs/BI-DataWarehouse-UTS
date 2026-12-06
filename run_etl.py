@@ -46,13 +46,20 @@ def main():
             stats["extracted"] = ex.extract()
         print(f"  -> {stats['extracted']:,} rows")
 
-    today = now_local().date()
-    win_from, win_to = today - timedelta(days=3), today
     if had_watermarks:
-        with logger.job("reextract_window", "pms") as stats:
-            stats["extracted"] = pms.reextract_window(win_from, win_to)
-        print(f"[reextract_window] {win_from} .. {win_to}")
-        fact_window = (win_from, win_to)
+        with connect(DW_DB) as c, c.cursor() as cur:
+            cur.execute("""SELECT min(d), max(d) FROM (
+                             SELECT stay_date AS d FROM staging.pms_stay
+                             UNION ALL
+                             SELECT txn_date FROM staging.pms_fnb_transaction) x""")
+            b_from, b_to = cur.fetchone()
+        if b_from is None:
+            fact_window = (None, None)
+        else:
+            with logger.job("reextract_window", "pms") as stats:
+                stats["extracted"] = pms.reextract_window(b_from, b_to)
+            print(f"[reextract_window] {b_from} .. {b_to}")
+            fact_window = (b_from, b_to)
     else:
         fact_window = (None, None)
 
