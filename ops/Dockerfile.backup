@@ -1,0 +1,5 @@
+FROM postgres:16-alpine
+RUN apk add --no-cache python3 bash
+COPY ops/backup-entrypoint.sh /usr/local/bin/backup-entrypoint.sh
+RUN chmod +x /usr/local/bin/backup-entrypoint.sh
+ENTRYPOINT ["backup-entrypoint.sh"]

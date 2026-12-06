@@ -68,6 +68,27 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  
+  backup:
+    build:
+      context: .
+      dockerfile: ops/Dockerfile.backup
+    container_name: nusantara_backup
+    env_file: .env
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: dw_db
+      BACKUP_DIR: /backups
+      TZ: Asia/Jakarta
+    volumes:
+      - ./backups:/backups
+      - ./ops:/ops:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

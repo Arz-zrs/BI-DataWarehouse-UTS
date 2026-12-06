@@ -16,3 +16,6 @@ logs/
 
 # Docker
 pgdata/
+
+# Backup and temporary files
+backups/
