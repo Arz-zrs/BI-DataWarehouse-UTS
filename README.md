@@ -1,6 +1,6 @@
 # Nusantara Stay Hotels — Data Warehouse & BI
 
-An end-to-end hotel analytics platform: a Kimball-style dimensional warehouse on PostgreSQL 16, a Python ETL layer with watermark-based incremental loading, a presentation mart, and a Metabase dashboard — all reproducible from code, scheduled in containers, and guarded by independent verification suites.
+An end-to-end hotel analytics platform: a Kimball-style dimensional warehouse on PostgreSQL 16, a Python ETL layer with watermark-based incremental loading, a presentation mart, and a Metabase dashboard with schema, data, pipeline and verification reproducible from code, scheduled in containers, and guarded by independent verification suites. The dashboard is authored manually in Metabase from the version-controlled query set in sql/11_dashboard_questions.sql.
 
 Five properties, ~1 M reservations, 13 years of history (2014–2026), five source types (OLTP, OTA CSV, XLSX, static CSV, REST APIs).
 
@@ -134,7 +134,7 @@ python verify_mart.py
 
 # 9. Everything else: scheduler, backup, Metabase, mail
 docker compose up -d --build
-python provision_metabase.py     # or configure Metabase by hand
+# then author the dashboard in Metabase — see "Dashboard authoring" below
 ```
 
 Dashboards: **<http://localhost:3000>** · Alert inbox: **<http://localhost:8025>**
@@ -181,7 +181,6 @@ reconcile_daily.py            3-day sweep, full DQ, OLTP↔DW, backup health
 verify_dw.py verify_mart.py   16 + 14 independent checks
 simulate_pms.py               live OLTP mutations for demos
 refresh_mart.py               REFRESH MATERIALIZED VIEW CONCURRENTLY
-provision_metabase.py         idempotent dashboard provisioning via API
 generate_synthetic_data.py    deterministic source generator
 rebuild.sh                    schema → data → extract → load, fail-fast
 Dockerfile entrypoint.sh      ETL image + crontab installation
@@ -312,23 +311,50 @@ Throttled to one message per `ALERT_THROTTLE_MIN`.
 
 ## Dashboard
 
-**Nusantara Stay – Ringkasan Kinerja**, 13 native questions, all reading `mart` only. Queries live in `sql/11_dashboard_questions.sql`.
+**Nusantara Stay – Ringkasan Kinerja** — 13 question groups rendered as **20 cards**, all reading `mart` only. Queries live in `sql/11_dashboard_questions.sql`; Q7/Q9/Q10/Q12/Q13 are split into multiple cards so counts, percentages and currency never share an axis.
 
-| # | Question | Source | Display |
-| :--- | :--- | :--- | :--- |
-| 1–3 | Occupancy / ADR / RevPAR | `v_occupancy_daily` | Number |
-| 4 | Total revenue | `mv_revenue_monthly` | Number |
-| 5 | Occupancy trend, 90 d | `v_occupancy_daily` | Line |
-| 6 | ADR & RevPAR trend, 24 mo | `v_kpi_vs_target` | Line, 2 series |
-| 7 | Reservations / realised revenue per channel | `mv_channel_perf` | 2 bar cards |
-| 8 | OTA commission per channel | `mv_channel_perf` | Table |
-| 9 | Cancellation & no-show rate | `mv_channel_perf` | Bar |
-| 10 | Actual vs target occupancy | `v_kpi_vs_target` | Line + table |
-| 11 | Room vs F&B revenue | `mv_revenue_monthly` | Stacked bar |
-| 12–13 | Holiday / weather effect | `v_occupancy_daily` | % chart + IDR chart + table |
+The dashboard was **authored manually** in Metabase. There is no provisioning script; the table below is the rebuild inventory.
 
-**Metabase connection:** host `postgres` (not `localhost`), db `dw_db`, user `bi_reader`, additional JDBC options `options=-c timezone=Asia/Jakarta`.
+### Authoring procedure
 
+1. Open <http://localhost:3000> and create the admin account.
+2. **Admin → Databases → Add database**: PostgreSQL, host **`postgres`** (not `localhost`), port `5432`, database `dw_db`, user `bi_reader`, password from `.env`. Additional JDBC options: `options=-c timezone=Asia/Jakarta`.
+3. **New → SQL query** for each block in `sql/11_dashboard_questions.sql`. Name and set the display type per the inventory below.
+4. Save every card into a **shared collection**, not a personal collection — personal-collection items are invisible to other users.
+5. Create the dashboard, add all 20 cards, and arrange: numbers on top, trends next, channel cards, target cards, revenue, then holiday/weather.
+
+### Card inventory
+
+| Query | Card title | Display |
+| --- | --- | --- |
+| Q1 | Q1 Occupancy Indicator | Number |
+| Q2 | Q2 ADR (Average Daily Rate) Indicator | Number |
+| Q3 | Q3 RevPAR (Revenue Per Available Room) Indicator | Number |
+| Q4 | Q4 Total Revenue Indicator | Number |
+| Q5 | Q5 Occupancy Trend (Realized, Daily, last 90 days) | Line |
+| Q6 | Q6 ADR & RevPAR Trend (Monthly, 24 Months) | Line, 2 series, one axis |
+| Q7a | Q7 Reservations per Channel (12 Months) | Bar |
+| Q7b | Q7 Realised Revenue per Channel (12 Months) | Bar |
+| Q8 | Q8 OTA Commission per Channel (12 Months) | Table |
+| Q9a | Q9 Cancellation Rate per Channel (12 Months) | Bar |
+| Q9b | Q9 No-Show Rate per Channel (12 Months) | Bar |
+| Q10a | Q10 Actual vs Target Occupancy (Group, Monthly) | Line, 2 series, one axis |
+| Q10b | Q10 Actual vs Target Occupancy — per property | Table |
+| Q11 | Q11 Room vs F&B Revenue (24 Months) | Bar, stacked |
+| Q12a | Q12 Holiday Effect on Occupancy | Bar |
+| Q12b | Q12 Holiday Effect on ADR & RevPAR | Bar, 2 series, one axis |
+| Q12c | Q12 Holiday Effect on Occupancy, ADR, RevPAR | Table |
+| Q13a | Q13 Weather Effect on Occupancy | Bar |
+| Q13b | Q13 Weather Effect on RevPAR | Bar |
+| Q13c | Q13 Weather Effect on Occupancy & RevPAR | Table |
+
+### Visualization settings that must be set by hand
+
+- **Q6, Q10a, Q12b** — add the second series in the **Data** tab; both series share the left axis (same unit).
+- **Q11** — stack `room_revenue_idr` + `fnb_revenue_idr` only. Do **not** include net revenue or commission; they are derived from the same components and would double the bar.
+- **Q7b** — set the Y-axis label to `Realised Revenue (IDR)`.
+- **Q12c, Q13c** — rename the count column to `Property-Days`, plain integer, no suffix.
+- **Q12/Q13 card descriptions** — record the season confound (see Known limitations #1).
 Three presentation rules the dashboard enforces:
 
 - **Ratios are recomputed from summed components**, never `AVG()` of a ratio. Group targets are weighted by `rooms_available`.
@@ -346,7 +372,7 @@ Three presentation rules the dashboard enforces:
 - **Monthly restore drill** (06:00 on the 2nd): restore into a temp database, compare every table's row count against `.counts`, drop it.
 - `reconcile_daily.py` fails if no successful backup exists within 36 hours.
 
-**Disaster recovery:** restore the dump (ownership and grants are preserved), then re-apply `sql/03_staging.sql` before resuming the ETL.
+**Disaster recovery:** restore the dump (ownership and grants are preserved), re-apply `sql/03_staging.sql`, then rebuild the Metabase dashboard manually — Metabase metadata lives in `metabase_db` inside `pgdata` and is not covered by the `dw_db` dump.
 
 ---
 
@@ -425,7 +451,7 @@ PMS `updated_at` is `timestamp` without time zone; a `timestamptz` watermark shi
 3. **OTA↔PMS matching relies on a `booking_ref` convention** (`TVL`/`AGD` + UUID without hyphens). A real feed would need a mapping table.
 4. **Forward dates refresh lazily.** Dates beyond the rebuild window update only when they enter it, or via reconcile / full reload. Far-future on-the-books occupancy therefore lags by design.
 5. **Commission coverage is sparse.** Only the Nov–Dec 2026 OTA reports exist, so ~442 k historical OTA reservations have no commission — expected, and why that DQ check is informational.
-6. **Metabase API provisioning is version-sensitive.** `provision_metabase.py` tries both dashboard-card endpoint shapes; if it fails, create the 13 native questions manually from `sql/11_dashboard_questions.sql`. The dashboard reads the same views either way.
+6. **The dashboard is not reproducible from code.** Metabase cards and layout were authored manually through the UI; no API provisioning script is implemented. The 20 queries are version-controlled in `sql/11_dashboard_questions.sql` and the card inventory below records titles and display types, so the board can be rebuilt by hand — but a `pgdata` volume loss destroys it and requires that manual rebuild. This is the fallback path the original brief anticipated (limitation #12), exercised deliberately rather than as a failure of automation.
 7. **Single-node Postgres.** No replication or HA; recovery is dump-based.
 
 ---
